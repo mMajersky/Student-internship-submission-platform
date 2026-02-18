@@ -43,11 +43,15 @@ if [ -f "composer.json" ]; then
   echo "Running database migrations..."
   php artisan migrate --force || true
 
-  # Install Passport keys if they don't exist
-  if [ ! -f "storage/oauth-private.key" ] || [ ! -f "storage/oauth-public.key" ]; then
-    echo "Installing Passport keys..."
-    php artisan passport:install --force || true
+  # Voliteľné seedovanie (v K8s nastav env RUN_DB_SEED=true)
+  if [ "${RUN_DB_SEED}" = "true" ]; then
+    echo "Running database seeders..."
+    php artisan db:seed --force || true
   fi
+
+  # Passport: kľúče + personal access client (potrebné pre login); v K8s storage je efemérny, takže vždy inštalujeme
+  echo "Installing Passport keys and clients..."
+  php artisan passport:install --force || true
 
   # Set correct permissions for OAuth keys
   if [ -f "storage/oauth-private.key" ]; then

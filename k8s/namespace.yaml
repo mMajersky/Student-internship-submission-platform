@@ -1,0 +1,7 @@
+# Voliteľné: izolácia do jedného namespace
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sisp
+  labels:
+    app.kubernetes.io/name: sisp

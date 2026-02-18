@@ -1,0 +1,50 @@
+# ============================================================
+# Production image pre K8s – kód v image, žiadne volume mounty
+# Build: docker build -f Dockerfile.production -t hudectomas/odbornaprax:latest .
+# ============================================================
+
+# --- Stage 1: Frontend (Vue) build ---
+FROM node:20-alpine AS frontend-build
+WORKDIR /app
+
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+
+COPY frontend/ ./
+# API na tej istej doméne – relatívne /api
+ENV VITE_API_URL=
+RUN npm run build
+
+# --- Stage 2: Backend (Laravel) + PHP-FPM ---
+FROM composer:2 AS composer-stage
+WORKDIR /app
+
+COPY backend/ ./
+# Ak si zmenil composer.json (napr. presunul faker do require), spusti lokálne: cd backend && composer update fakerphp/faker
+RUN composer install --no-dev --no-scripts --prefer-dist
+
+# --- Stage 3: Finálna image ---
+FROM php:8.3-fpm-bookworm
+
+RUN apt-get update && apt-get install -y \
+    git unzip libzip-dev libpng-dev libjpeg62-turbo-dev libfreetype6-dev \
+    libicu-dev libxml2-dev libsqlite3-dev zip curl ghostscript \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install -j$(nproc) pdo_mysql pdo_sqlite intl bcmath exif zip gd pcntl opcache \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /var/www/html
+
+# Backend z composer stage (s nainštalovaným vendor)
+COPY --from=composer-stage /app/ /var/www/html/
+
+# Frontend build do public (index.html + assets)
+COPY --from=frontend-build /app/dist/ /var/www/html/public/
+
+# Entrypoint z pôvodného dev Dockerfile
+COPY docker/php/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+ENV COMPOSER_ALLOW_SUPERUSER=1
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+CMD ["php-fpm"]

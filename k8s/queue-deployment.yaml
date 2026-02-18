@@ -1,0 +1,38 @@
+# Queue worker – rovnaký image ako app, iný command
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sisp-queue
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sisp-queue
+  template:
+    metadata:
+      labels:
+        app: sisp-queue
+    spec:
+      containers:
+        - name: queue
+          image: hudectomas/odbornaprax:latest
+          command:
+            - sh
+            - -c
+            - "sleep 15 && php artisan queue:work --verbose --tries=3 --timeout=90 --sleep=3"
+          workingDir: /var/www/html
+          env:
+            - name: APP_ENV
+              value: production
+            - name: DB_HOST
+              value: sisp-db
+            - name: DB_DATABASE
+              value: sisp
+            - name: DB_USERNAME
+              value: sisp
+            - name: DB_PASSWORD
+              value: sisp
+            - name: QUEUE_CONNECTION
+              value: database
+            - name: MAIL_MAILER
+              value: log

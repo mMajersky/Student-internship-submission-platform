@@ -1,0 +1,62 @@
+# Nginx config pre K8s – fastcgi_pass na Service sisp-app (ClusterIP)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sisp-nginx-config
+data:
+  default.conf: |
+    server {
+        listen 80;
+        server_name _;
+        root /var/www/html/public;
+
+        index index.html index.php;
+
+        access_log /var/log/nginx/access.log;
+        error_log /var/log/nginx/error.log;
+
+        # API -> Laravel (PHP-FPM), zachovať REQUEST_URI
+        location /api {
+            include fastcgi_params;
+            fastcgi_pass sisp-app:9000;
+            fastcgi_param SCRIPT_FILENAME $document_root/index.php;
+            fastcgi_param SCRIPT_NAME /index.php;
+            fastcgi_param REQUEST_URI $request_uri;
+            fastcgi_read_timeout 300;
+            fastcgi_buffers 16 16k;
+            fastcgi_buffer_size 32k;
+        }
+
+        # SPA (Vue) – všetko ostatné na index.html
+        location / {
+            try_files $uri $uri/ /index.html;
+        }
+
+        # PHP (Laravel)
+        location ~ \.php$ {
+            include fastcgi_params;
+            fastcgi_pass sisp-app:9000;
+            fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+            fastcgi_param PATH_INFO $fastcgi_path_info;
+            fastcgi_read_timeout 300;
+            fastcgi_buffers 16 16k;
+            fastcgi_buffer_size 32k;
+        }
+
+        location = /favicon.ico {
+            log_not_found off;
+            access_log off;
+            return 204;
+        }
+
+        location ~ /\. {
+            deny all;
+            access_log off;
+            log_not_found off;
+        }
+
+        client_max_body_size 20M;
+        sendfile on;
+        tcp_nopush on;
+        tcp_nodelay on;
+    }

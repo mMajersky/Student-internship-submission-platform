@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sisp-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sisp-app
+  template:
+    metadata:
+      labels:
+        app: sisp-app
+    spec:
+      containers:
+        - name: sisp-app
+          image: hudectomas/odbornaprax:latest
+          env:
+            - name: APP_ENV
+              value: production
+            - name: APP_DEBUG
+              value: "false"
+            - name: APP_URL
+              value: "http://sisp-service"
+            - name: DB_HOST
+              value: sisp-db
+            - name: DB_DATABASE
+              value: sisp
+            - name: DB_USERNAME
+              value: sisp
+            - name: DB_PASSWORD
+              value: sisp
+            - name: CACHE_STORE
+              value: database
+            - name: QUEUE_CONNECTION
+              value: database
+            - name: SESSION_DRIVER
+              value: database
+            - name: MAIL_MAILER
+              value: log
+            # Nastav na "true", ak chceš pri štarte naplniť DB demo dátami (seed)
+            - name: RUN_DB_SEED
+              value: "false"
+          ports:
+            - containerPort: 9000
+          readinessProbe:
+            tcpSocket:
+              port: 9000
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          # Entrypoint robí migrate, passport:install – dáme čas na štart
+          startupProbe:
+            tcpSocket:
+              port: 9000
+            failureThreshold: 30
+            periodSeconds: 5

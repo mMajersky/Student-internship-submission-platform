@@ -1,0 +1,40 @@
+# Nginx + init container, ktorý skopíruje public z app image (žiadne volume mounty)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sisp-nginx
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sisp-nginx
+  template:
+    metadata:
+      labels:
+        app: sisp-nginx
+    spec:
+      initContainers:
+        - name: copy-public
+          image: hudectomas/odbornaprax:latest
+          command: ["sh", "-c", "cp -r /var/www/html/. /shared/"]
+          volumeMounts:
+            - name: app-files
+              mountPath: /shared
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - name: app-files
+              mountPath: /var/www/html
+              readOnly: true
+            - name: nginx-config
+              mountPath: /etc/nginx/conf.d/default.conf
+              subPath: default.conf
+      volumes:
+        - name: app-files
+          emptyDir: {}
+        - name: nginx-config
+          configMap:
+            name: sisp-nginx-config

@@ -1,0 +1,13 @@
+# ClusterIP pre PHP-FPM – nginx cez toto volá fastcgi_pass
+apiVersion: v1
+kind: Service
+metadata:
+  name: sisp-app
+spec:
+  type: ClusterIP
+  selector:
+    app: sisp-app
+  ports:
+    - port: 9000
+      targetPort: 9000
+      name: fpm

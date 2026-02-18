@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sisp-db
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sisp-db
+  template:
+    metadata:
+      labels:
+        app: sisp-db
+    spec:
+      containers:
+        - name: mariadb
+          image: mariadb:11
+          env:
+            - name: MARIADB_DATABASE
+              value: sisp
+            - name: MARIADB_USER
+              value: sisp
+            - name: MARIADB_PASSWORD
+              value: sisp
+            - name: MARIADB_ROOT_PASSWORD
+              value: root
+          ports:
+            - containerPort: 3306
+          volumeMounts:
+            - name: db-data
+              mountPath: /var/lib/mysql
+      volumes:
+        - name: db-data
+          persistentVolumeClaim:
+            claimName: sisp-db-pvc
